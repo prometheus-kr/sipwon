@@ -165,5 +165,27 @@
                 </plugins>
             </build>
         </profile>
+
+        <profile>
+            <id>javadoc-no-fonts</id>
+            <!-- javadoc bundles DejaVu web fonts (~4MB) only on JDK 23+; exclude them there. On JDK 17/21 the option does not exist and no fonts are bundled. -->
+            <activation>
+                <jdk>[23,)</jdk>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-javadoc-plugin</artifactId>
+                        <version>3.6.3</version>
+                        <configuration>
+                            <additionalOptions>
+                                <additionalOption>--no-fonts</additionalOption>
+                            </additionalOptions>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
     </profiles>
 </project>
