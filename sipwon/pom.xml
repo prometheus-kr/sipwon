@@ -5,7 +5,7 @@
 
     <groupId>io.github.prometheus-kr</groupId>
     <artifactId>sipwon</artifactId>
-    <version>2.0.0</version>
+    <version>2.0.2</version>
     <packaging>jar</packaging>
 
     <name>SIPWON</name>
@@ -48,8 +48,9 @@
 
     <properties>
         <java.version>21</java.version>
-        <slf4j.version>2.0.17</slf4j.version>
-        <lombok.version>1.18.42</lombok.version>
+        <slf4j.version>2.0.20</slf4j.version>
+        <lombok.version>1.18.48</lombok.version>
+        <iaikPkcs11Wrapper.version>1.6.9</iaikPkcs11Wrapper.version>
         <maven.compiler.source>${java.version}</maven.compiler.source>
         <maven.compiler.target>${java.version}</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -66,21 +67,36 @@
 
         <!-- Slf4j (로그 파사드) -->
         <dependency>
-        <groupId>org.slf4j</groupId>
-        <artifactId>slf4j-api</artifactId>
-        <version>${slf4j.version}</version>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+            <version>${slf4j.version}</version>
+            <scope>provided</scope>
         </dependency>
         
         <!-- HSM Pkcs11Wrapper of IAIK -->
         <dependency>
             <groupId>iaik.tugraz.at</groupId>
             <artifactId>iaikPkcs11Wrapper</artifactId>
-            <version>1.6.9</version>
+            <version>${iaikPkcs11Wrapper.version}</version>
         </dependency>
     </dependencies>
 
     <build>
         <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.13.0</version>
+                <configuration>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                            <version>${lombok.version}</version>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>com.diffplug.spotless</groupId>
                 <artifactId>spotless-maven-plugin</artifactId>
