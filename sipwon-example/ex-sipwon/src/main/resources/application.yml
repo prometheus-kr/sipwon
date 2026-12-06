@@ -1,0 +1,20 @@
+server:
+  port: 8080
+
+logging:
+  level:
+    root: INFO
+    "[io.github.prometheuskr.sipwon]": DEBUG
+
+# SIPWON HSM configuration.
+# Adjust pkcs11-library-path / token-label / pin to match your HSM environment.
+# With use-cache-key: false the application only loads the PKCS#11 library at startup;
+# login + key lookup happen on demand when an /api request is served.
+sipwon:
+  configs:
+    hsm1:
+      pkcs11-library-path: cryptoki.dll
+      token-label-and-pin:
+        - token-label: test
+          pin: 1111
+      use-cache-key: false
