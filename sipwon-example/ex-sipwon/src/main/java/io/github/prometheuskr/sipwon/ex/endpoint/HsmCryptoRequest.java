@@ -17,10 +17,4 @@ import io.github.prometheuskr.sipwon.constant.HsmMechanism.HsmCypherMode;
  * @param data
  *            the hex-encoded payload to encrypt or decrypt
  */
-public record HsmCryptoRequest(
-        String tokenLabel,
-        String keyLabel,
-        HsmKeyType keyType,
-        HsmCypherMode mode,
-        String data) {
-}
+public record HsmCryptoRequest(String tokenLabel,String keyLabel,HsmKeyType keyType,HsmCypherMode mode,String data){}

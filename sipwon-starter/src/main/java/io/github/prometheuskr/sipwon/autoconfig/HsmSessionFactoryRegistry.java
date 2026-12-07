@@ -10,6 +10,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 import iaik.pkcs.pkcs11.TokenException;
+import org.springframework.beans.factory.DisposableBean;
+
 import io.github.prometheuskr.sipwon.config.HsmProperties;
 import io.github.prometheuskr.sipwon.session.HsmSessionFactory;
 import io.github.prometheuskr.sipwon.session.HsmSessionFactoryImpl;
@@ -21,13 +23,17 @@ import io.github.prometheuskr.sipwon.session.ModuleConfig;
  * This class provides a mechanism to retrieve {@link HsmSessionFactory} instances by token label.
  * When multiple factories support the same token label, it distributes requests across them
  * using a round-robin strategy for load balancing.
+ * <p>
+ * Implements {@link DisposableBean} so that, when the Spring application context shuts down, all background
+ * HSM health-check threads are stopped and PKCS#11 resources are released.
  * 
  * @author Prometheus
  */
-public class HsmSessionFactoryRegistry {
+public class HsmSessionFactoryRegistry implements DisposableBean {
 
     private final Map<String, List<HsmSessionFactory>> tokenLabelToFactories;
     private final Map<String, AtomicInteger> tokenLabelToRoundRobinIndex;
+    private final List<ModuleConfig> moduleConfigs = new ArrayList<>();
 
     /**
      * Creates a new registry instance and initializes all HSM session factories
@@ -84,6 +90,7 @@ public class HsmSessionFactoryRegistry {
                                         HsmProperties.TokenPin::getTokenLabel,
                                         HsmProperties.TokenPin::getPin)),
                         config.getUseCacheKey());
+                this.moduleConfigs.add(moduleConfig);
 
                 // Store factory by name
                 List<String> tokenLabels = config.getTokenLabelAndPin().stream()
@@ -141,5 +148,15 @@ public class HsmSessionFactoryRegistry {
                 tokenLabel, k -> new AtomicInteger(0));
         int currentIndex = index.getAndIncrement() % factories.size();
         return factories.get(currentIndex);
+    }
+
+    /**
+     * Stops all background HSM health-check threads and releases PKCS#11 resources.
+     * <p>
+     * Invoked by the Spring container when the application context is closed.
+     */
+    @Override
+    public void destroy() {
+        moduleConfigs.forEach(ModuleConfig::shutdown);
     }
 }

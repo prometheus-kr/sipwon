@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import iaik.pkcs.pkcs11.Module;
@@ -91,6 +92,14 @@ public class ModuleConfig {
      * When set to {@code true}, caching mechanisms will utilize a specific cache key.
      */
     private final boolean useCacheKey;
+    /**
+     * Guards against starting more than one background health-check thread for this module.
+     */
+    private final AtomicBoolean healthCheckStarted = new AtomicBoolean(false);
+    /**
+     * Reference to the background health-check thread, retained so it can be interrupted on {@link #shutdown()}.
+     */
+    private volatile Thread healthCheckThread;
     /**
      * A thread-safe map that associates a token label (as a String) with an {@link AtomicInteger} index.
      * This is used to keep track of the current index or position for each token label in a concurrent environment.
@@ -270,9 +279,19 @@ public class ModuleConfig {
      * Initiates a health check for the HSM (Hardware Security Module) by starting a new thread.
      * The health check logic is executed in the {@code doHealthCheck} method, running in a separate thread
      * named "HsmHealthCheckSignalThread" to avoid blocking the main execution flow.
+     * <p>
+     * The thread is created as a daemon so it never prevents the JVM from exiting, and this method is
+     * idempotent: repeated invocations (e.g. one per token label sharing the same module) start the
+     * health-check thread only once.
      */
     void checkHsm() {
-        new Thread(this::doHealthCheck, "HsmHealthCheckSignalThread" + this.toString()).start();
+        if (!healthCheckStarted.compareAndSet(false, true))
+            return;
+
+        Thread thread = new Thread(this::doHealthCheck, "HsmHealthCheckSignalThread" + this.toString());
+        thread.setDaemon(true);
+        this.healthCheckThread = thread;
+        thread.start();
     }
 
     /**
@@ -289,9 +308,11 @@ public class ModuleConfig {
     private void doHealthCheck() {
         log.info("HSM Health Checker started");
         final int maxBackoff = 60;
-        while (true) {
+        while (!Thread.currentThread().isInterrupted()) {
             int backoff = 10;
             Util.sleep(backoff);
+            if (Thread.currentThread().isInterrupted())
+                break;
 
             synchronized (this) {
                 try {
@@ -311,6 +332,30 @@ public class ModuleConfig {
                     backoff = Math.min(backoff + 10, maxBackoff);
                 }
             }
+        }
+        log.info("HSM Health Checker stopped");
+    }
+
+    /**
+     * Stops the background health-check thread (if running) and finalizes the underlying PKCS#11 module.
+     * <p>
+     * This is intended to be called when the owning application context is shutting down, so that the
+     * non-daemon work is released and PKCS#11 resources are cleaned up. The method is safe to call even if
+     * the health-check thread was never started.
+     */
+    public void shutdown() {
+        Thread thread = this.healthCheckThread;
+        if (thread != null) {
+            thread.interrupt();
+            try {
+                thread.join(2000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+
+        synchronized (this) {
+            ModuleHelper.finalize(module);
         }
     }
 
